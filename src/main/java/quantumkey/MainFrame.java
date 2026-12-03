@@ -18,6 +18,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
@@ -25,14 +26,17 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import org.bouncycastle.openpgp.api.OpenPGPKey;
 
-/** Main window: toolbar plus a table of every key in the two keyrings. */
+/** Main window: toolbar plus separate tabs for private (secret) and public keys. */
 public final class MainFrame extends JFrame {
     private static final String[] COLUMNS =
-            {"Type", "User ID", "Key ID", "Algorithm", "Ver", "Created", "Expires", "Fingerprint", "PQ-safe"};
+            {"User ID", "Key ID", "Algorithm", "Ver", "Created", "Expires", "Fingerprint", "PQ-safe"};
 
     private KeyringStore store;
-    private final KeyTableModel model = new KeyTableModel();
-    private final JTable table = new JTable(model);
+    private final KeyTableModel privateModel = new KeyTableModel();
+    private final KeyTableModel publicModel = new KeyTableModel();
+    private final JTable privateTable = new JTable(privateModel);
+    private final JTable publicTable = new JTable(publicModel);
+    private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel status = new JLabel(" ");
 
     public MainFrame(Path dir) {
@@ -58,12 +62,26 @@ public final class MainFrame extends JFrame {
         JPanel bar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
         for (JButton b : new JButton[] {gen, imp, exp, refresh, folder}) bar.add(b);
 
+        configure(privateTable);
+        configure(publicTable);
+        tabs.addTab("Private Keys", new JScrollPane(privateTable));
+        tabs.addTab("Public Keys", new JScrollPane(publicTable));
+
+        add(bar, BorderLayout.NORTH);
+        add(tabs, BorderLayout.CENTER);
+        add(status, BorderLayout.SOUTH);
+        setSize(1100, 480);
+        setLocationRelativeTo(null);
+        reload();
+    }
+
+    private static void configure(JTable table) {
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         table.setAutoCreateRowSorter(true);
         table.setFillsViewportHeight(true);
-        int[] widths = {50, 200, 140, 170, 35, 90, 90, 330, 65};
+        int[] widths = {200, 140, 170, 35, 90, 90, 330, 65};
         for (int i = 0; i < widths.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-        table.getColumnModel().getColumn(8).setCellRenderer(new DefaultTableCellRenderer() {
+        table.getColumnModel().getColumn(7).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public java.awt.Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean foc, int r, int c) {
                 java.awt.Component comp = super.getTableCellRendererComponent(t, v, sel, foc, r, c);
@@ -71,27 +89,26 @@ public final class MainFrame extends JFrame {
                 return comp;
             }
         });
-        table.getColumnModel().getColumn(7).setCellRenderer(new DefaultTableCellRenderer() {
+        table.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
             { setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 11)); }
         });
-
-        add(bar, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
-        add(status, BorderLayout.SOUTH);
-        setSize(1100, 480);
-        setLocationRelativeTo(null);
-        reload();
     }
 
     private void reload() {
         if (store == null) return;
         try {
             List<KeyRow> rows = store.list();
-            model.setRows(rows);
+            List<KeyRow> sec = rows.stream().filter(r -> "SEC".equals(r.type())).toList();
+            List<KeyRow> pub = rows.stream().filter(r -> !"SEC".equals(r.type())).toList();
+            privateModel.setRows(sec);
+            publicModel.setRows(pub);
+            tabs.setTitleAt(0, "Private Keys (" + sec.size() + ")");
+            tabs.setTitleAt(1, "Public Keys (" + pub.size() + ")");
             status.setText(" " + rows.size() + " key entries in " + store.dir()
                     + "   (secret: " + KeyringStore.SECRING + ", public: " + KeyringStore.PUBRING + ")");
         } catch (IOException e) {
-            model.setRows(List.of());
+            privateModel.setRows(List.of());
+            publicModel.setRows(List.of());
             status.setText(" Could not read keyrings");
             showError("Could not read keyrings in " + store.dir(), e);
         }
@@ -169,11 +186,14 @@ public final class MainFrame extends JFrame {
     private void exportSelected() {
         if (store == null) return;
         Set<String> fingerprints = new LinkedHashSet<>();
+        boolean onPrivate = tabs.getSelectedIndex() == 0;
+        JTable table = onPrivate ? privateTable : publicTable;
+        KeyTableModel model = onPrivate ? privateModel : publicModel;
         for (int viewRow : table.getSelectedRows()) {
             fingerprints.add(model.rowAt(table.convertRowIndexToModel(viewRow)).fingerprint());
         }
         if (fingerprints.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Select one or more keys in the table first.",
+            JOptionPane.showMessageDialog(this, "Select one or more keys in the current tab first.",
                     "Export Public Key(s)", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -216,14 +236,13 @@ public final class MainFrame extends JFrame {
         public Object getValueAt(int r, int c) {
             KeyRow k = rows.get(r);
             return switch (c) {
-                case 0 -> k.type();
-                case 1 -> k.userId();
-                case 2 -> k.keyId();
-                case 3 -> k.algorithm();
-                case 4 -> k.version();
-                case 5 -> date(k.created());
-                case 6 -> k.expires() == null ? "never" : date(k.expires());
-                case 7 -> k.fingerprint();
+                case 0 -> k.userId();
+                case 1 -> k.keyId();
+                case 2 -> k.algorithm();
+                case 3 -> k.version();
+                case 4 -> date(k.created());
+                case 5 -> k.expires() == null ? "never" : date(k.expires());
+                case 6 -> k.fingerprint();
                 default -> k.quantumResilient() ? "yes" : "NO";
             };
         }
