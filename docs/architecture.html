@@ -1,0 +1,291 @@
+<title>Quantum Key Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: single reading column, two full-width figures between prose and tables */
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --fg: #16202c;
+  --muted: #5a6776;
+  --line: #cfd6df;
+  --accent: #0b7a75;      /* post-quantum path */
+  --accent-soft: #dff1ef;
+  --warn: #a8560a;
+  --warn-soft: #fbeedd;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1620; --panel: #17212d; --fg: #e4eaf1; --muted: #93a1b2; --line: #2f3d4e;
+    --accent: #4fd1c5; --accent-soft: #14312f; --warn: #f0a458; --warn-soft: #33250f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1620; --panel: #17212d; --fg: #e4eaf1; --muted: #93a1b2; --line: #2f3d4e;
+  --accent: #4fd1c5; --accent-soft: #14312f; --warn: #f0a458; --warn-soft: #33250f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 980px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-head); font-weight: 600; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2rem; margin: 0 0 8px; }
+h2 { font-size: 1.35rem; margin: 48px 0 12px; }
+h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+p { margin: 0 0 12px; max-width: 70ch; }
+.lede { color: var(--muted); font-size: 1.05rem; max-width: 66ch; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 20px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.9rem; }
+.facts b { color: var(--fg); font-weight: 600; }
+figure { margin: 20px 0; }
+.fig-scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+figure svg { display: block; min-width: 720px; width: 100%; height: auto; }
+figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 8px; max-width: 80ch; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; font-family: var(--font-mono); font-size: 0.84rem; }
+.pq { color: var(--accent); font-weight: 600; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.cols > div { min-width: 0; }
+.note { background: var(--warn-soft); border-left: 3px solid var(--warn); padding: 10px 14px; border-radius: 0 6px 6px 0; max-width: 78ch; }
+ul.tight { margin: 0 0 12px; padding-left: 1.2em; max-width: 72ch; }
+ul.tight li { margin-bottom: 6px; }
+
+/* SVG theming through classes (no style inside the SVG) */
+.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+.frame { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.chip { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
+.core { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+.file { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.2; }
+.ln { stroke: var(--fg); stroke-width: 1.3; fill: none; }
+.ln-acc { stroke: var(--accent); stroke-width: 1.8; fill: none; }
+.t { fill: var(--fg); font-family: var(--font-body); font-size: 12px; }
+.tb { fill: var(--fg); font-family: var(--font-head); font-size: 13px; font-weight: 600; }
+.tm { fill: var(--muted); font-family: var(--font-mono); font-size: 10.5px; }
+.tl { fill: var(--muted); font-family: var(--font-body); font-size: 11px; }
+.dot { fill: var(--fg); }
+</style>
+
+<main>
+<header>
+  <h1>Quantum Key architecture</h1>
+  <p class="lede">A single-JAR Swing app that generates, imports, lists and exports OpenPGP keys, including post-quantum ones. It is a thin shell over Bouncy Castle: the app owns the UI, the on-disk keyring format and the safety rules, and delegates every cryptographic operation.</p>
+  <ul class="facts">
+    <li><b>Java 17+</b> · Swing, no server</li>
+    <li><b>Bouncy Castle 1.87</b> · <span class="mono">bcpg</span> + <span class="mono">bcprov</span></li>
+    <li><b>8 classes</b> · about 790 lines of main code</li>
+    <li><b>10 algorithms</b> · 5 post-quantum</li>
+  </ul>
+</header>
+
+<h2>System architecture</h2>
+<p>Four layers, each talking only to the one on its right. The UI never touches Bouncy Castle or the disk directly, and <code>KeyringStore</code> is the only class that reads or writes the keyring files.</p>
+
+<figure>
+  <div class="fig-scroll">
+  <svg viewBox="0 0 900 470" role="img" aria-label="Architecture: the Swing UI calls KeyGenerator, KeyTransfer and KeyringStore. KeyGenerator builds keys through Bouncy Castle and hands them to KeyringStore. KeyringStore parses and writes the secring.skr and pubring.pkr files. KeyTransfer reads and writes key files for import and export.">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    </defs>
+    <g style="color: var(--fg)">
+    <!-- UI frame -->
+    <rect class="frame" x="10" y="10" width="180" height="440" rx="8"/>
+    <text class="tb" x="22" y="30">UI · Swing, EDT</text>
+    <rect class="chip" x="22" y="38" width="156" height="44" rx="6"/>
+    <text class="t" x="32" y="57">Generate…</text><text class="tm" x="32" y="72">via SwingWorker</text>
+    <rect class="chip" x="22" y="92" width="156" height="32" rx="6"/>
+    <text class="t" x="32" y="112">GenerateDialog</text>
+    <rect class="chip" x="22" y="173" width="156" height="44" rx="6"/>
+    <text class="t" x="32" y="192">Refresh · Folder…</text><text class="tm" x="32" y="207">KeyTableModel</text>
+    <rect class="chip" x="22" y="313" width="156" height="44" rx="6"/>
+    <text class="t" x="32" y="332">Import… · Export…</text><text class="tm" x="32" y="347">file choosers</text>
+
+    <!-- services column -->
+    <text class="tl" x="250" y="30">APPLICATION</text>
+    <rect class="box" x="250" y="38" width="180" height="50" rx="6"/>
+    <text class="tb" x="262" y="58">KeyGenerator</text><text class="tm" x="262" y="76">Algorithm → builder</text>
+    <rect class="core" x="250" y="130" width="180" height="130" rx="6"/>
+    <text class="tb" x="262" y="152">KeyringStore</text>
+    <text class="tm" x="262" y="172">synchronized</text>
+    <text class="tm" x="262" y="188">de-dupe by fingerprint</text>
+    <text class="tm" x="262" y="204">merge certificates</text>
+    <text class="tm" x="262" y="220">atomic file writes</text>
+    <text class="tm" x="262" y="236">list() → KeyRow</text>
+    <rect class="box" x="250" y="300" width="180" height="70" rx="6"/>
+    <text class="tb" x="262" y="322">KeyTransfer</text><text class="tm" x="262" y="340">importFile</text><text class="tm" x="262" y="355">exportPublic (armored)</text>
+    <rect class="box" x="250" y="410" width="180" height="40" rx="6"/>
+    <text class="tb" x="262" y="428">Algorithm</text><text class="tm" x="262" y="442">enum + PQ classifier</text>
+
+    <!-- Bouncy Castle column -->
+    <text class="tl" x="530" y="30">BOUNCY CASTLE 1.87</text>
+    <rect class="box" x="530" y="38" width="180" height="50" rx="6"/>
+    <text class="tb" x="542" y="58">OpenPGPKeyGenerator</text><text class="tm" x="542" y="76">ML-DSA · SLH-DSA · ML-KEM</text>
+    <rect class="box" x="530" y="130" width="180" height="50" rx="6"/>
+    <text class="tb" x="542" y="150">OpenPGPKeyReader</text><text class="tm" x="542" y="168">parseKeys · join rings</text>
+    <rect class="box" x="530" y="300" width="180" height="50" rx="6"/>
+    <text class="tb" x="542" y="320">OpenPGPKeyReader</text><text class="tm" x="542" y="338">parseKeysOrCertificates</text>
+
+    <!-- disk column -->
+    <text class="tl" x="780" y="30">DISK</text>
+    <rect class="file" x="780" y="185" width="110" height="30" rx="6"/>
+    <text class="t" x="790" y="204">secring.skr</text>
+    <rect class="file" x="780" y="230" width="110" height="30" rx="6"/>
+    <text class="t" x="790" y="249">pubring.pkr</text>
+    <rect class="file" x="780" y="340" width="110" height="40" rx="6"/>
+    <text class="t" x="790" y="357">key files</text><text class="tm" x="790" y="371">.asc / binary</text>
+
+    <!-- arrows: UI to app -->
+    <path class="ln" d="M190 60H248" marker-end="url(#ah)"/><text class="tl" x="196" y="54">generate()</text>
+    <path class="ln" d="M190 195H248" marker-end="url(#ah)"/><text class="tl" x="204" y="189">list()</text>
+    <path class="ln" d="M190 335H248" marker-end="url(#ah)"/><text class="tl" x="196" y="329">import / export</text>
+    <!-- app internals -->
+    <path class="ln-acc" d="M340 88V128" marker-end="url(#ah)"/><text class="tl" x="348" y="112" style="fill: var(--accent)">addKey(key)</text>
+    <path class="ln" d="M340 300V262" marker-end="url(#ah)"/><text class="tl" x="348" y="286">addKey · addCertificate · certificates()</text>
+    <!-- to BC -->
+    <path class="ln-acc" d="M430 63H528" marker-end="url(#ah)"/><text class="tl" x="446" y="57">build(passphrase)</text>
+    <path class="ln" d="M430 155H528" marker-end="url(#ah)" marker-start="url(#ah)"/><text class="tl" x="452" y="149">parse · join</text>
+    <path class="ln" d="M430 325H528" marker-end="url(#ah)"/><text class="tl" x="466" y="319">parse</text>
+    <!-- to disk -->
+    <path class="ln" d="M430 200H778" marker-end="url(#ah)" marker-start="url(#ah)"/><text class="tl" x="520" y="194">secring.skr · tmp file, chmod 600, atomic move</text>
+    <path class="ln" d="M430 245H778" marker-end="url(#ah)" marker-start="url(#ah)"/><text class="tl" x="520" y="239">pubring.pkr · same write path</text>
+    <path class="ln" d="M430 360H778" marker-end="url(#ah)" marker-start="url(#ah)"/><text class="tl" x="470" y="354">armored export out · import in</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption>Every read of a keyring goes <i>disk → KeyringStore → Bouncy Castle parser</i>, and every write goes the other way. The teal path is key generation, the only place the app calls Bouncy Castle's key generator. <code>Algorithm</code> is a lookup used by the dialog, the generator and the table, so it has no arrows of its own.</figcaption>
+</figure>
+
+<h2>Components</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Class</th><th>Responsibility</th><th>Decisions worth knowing</th></tr></thead>
+  <tbody>
+    <tr><td>Main</td><td>Entry point. Sets the system look-and-feel, picks the keyring folder, opens <code>MainFrame</code> on the EDT.</td><td>Folder is <code>args[0]</code> or <code>~/.quantum-key</code>.</td></tr>
+    <tr><td>MainFrame</td><td>Toolbar, sortable key table, status bar. Wires each button to the services.</td><td>Key generation runs in a <code>SwingWorker</code>. Import, export and reload run on the EDT.</td></tr>
+    <tr><td>GenerateDialog</td><td>Collects user ID, algorithm and passphrase (entered twice). Shows the "not quantum-resilient" confirmation.</td><td>Validation and the warning rule are static methods, so they are unit-tested without a display.</td></tr>
+    <tr><td>Algorithm</td><td>Enum of the 10 generatable key types with a <code>quantumResilient</code> flag. Also classifies <em>existing</em> keys by OpenPGP algorithm tag.</td><td>Classification works on the packet tag, so imported keys get the right PQ-safe flag too.</td></tr>
+    <tr><td>KeyGenerator</td><td>Maps an <code>Algorithm</code> to a Bouncy Castle builder and builds a passphrase-protected <code>OpenPGPKey</code>.</td><td>Passphrase is cloned before the call because Bouncy Castle wipes the array it receives.</td></tr>
+    <tr><td>KeyringStore</td><td>Owns <code>secring.skr</code> and <code>pubring.pkr</code>. Parse, merge, de-duplicate, write.</td><td>All public methods are <code>synchronized</code>. Items are keyed by primary-key fingerprint.</td></tr>
+    <tr><td>KeyTransfer</td><td>Import binary or armored files; export selected public certificates as armored text.</td><td>Export only reads from the public ring, so secret material cannot reach an <code>.asc</code> file.</td></tr>
+    <tr><td>KeyRow</td><td>Immutable record for one table row: type, user ID, key ID, algorithm, version, dates, fingerprint, PQ flag.</td><td>Built by <code>KeyringStore.list()</code>; the UI never sees Bouncy Castle types.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Key generation flow</h2>
+<p>This is the one operation that is slow (RSA and SLH-DSA can take many seconds), so it is the only one moved off the UI thread. The passphrase exists as a <code>char[]</code> from the dialog until the worker's <code>finally</code> block zeroes it.</p>
+
+<figure>
+  <div class="fig-scroll">
+  <svg viewBox="0 0 920 230" role="img" aria-label="Generation flow: the dialog validates and warns on the UI thread, then a worker thread generates the key, adds it to the store, and writes secring then pubring; the UI thread reloads the table.">
+    <defs>
+      <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    </defs>
+    <g style="color: var(--fg)">
+    <text class="tl" x="20" y="28">UI THREAD (EDT)</text>
+    <text class="tl" x="20" y="128">SWINGWORKER THREAD</text>
+    <line x1="0" y1="112" x2="920" y2="112" stroke="var(--line)" stroke-dasharray="4 4"/>
+
+    <rect class="box" x="20" y="40" width="170" height="60" rx="6"/>
+    <text class="tb" x="32" y="62">GenerateDialog</text><text class="tm" x="32" y="78">validate · PQ warning</text><text class="tm" x="32" y="92">→ Request</text>
+
+    <rect class="core" x="230" y="140" width="170" height="60" rx="6"/>
+    <text class="tb" x="242" y="162">KeyGenerator</text><text class="tm" x="242" y="178">clone passphrase</text><text class="tm" x="242" y="192">builder.build(copy)</text>
+
+    <rect class="box" x="440" y="140" width="170" height="60" rx="6"/>
+    <text class="tb" x="452" y="162">KeyringStore.addKey</text><text class="tm" x="452" y="178">read both rings</text><text class="tm" x="452" y="192">put · merge cert</text>
+
+    <rect class="file" x="650" y="140" width="170" height="60" rx="6"/>
+    <text class="tb" x="662" y="162">Write files</text><text class="tm" x="662" y="178">secring.skr, then</text><text class="tm" x="662" y="192">pubring.pkr</text>
+
+    <rect class="box" x="730" y="40" width="170" height="60" rx="6"/>
+    <text class="tb" x="742" y="62">done() → reload()</text><text class="tm" x="742" y="78">list() → table rows</text><text class="tm" x="742" y="92">error → dialog</text>
+
+    <path class="ln" d="M105 100V170H228" marker-end="url(#ah2)"/><text class="tl" x="112" y="150">execute()</text>
+    <path class="ln-acc" d="M400 170H438" marker-end="url(#ah2)"/>
+    <path class="ln" d="M610 170H648" marker-end="url(#ah2)"/>
+    <path class="ln" d="M820 170H870V102" marker-end="url(#ah2)"/><text class="tl" x="826" y="132">get()</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption>Dialog on the EDT, generation and persistence on the worker, result back on the EDT. Fingerprint-keyed maps make a repeated add replace the old entry instead of duplicating it.</figcaption>
+</figure>
+
+<h2>Implementation details</h2>
+
+<h3>Key types and versions</h3>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Group</th><th>Algorithms</th><th>Version</th><th>Secret-key protection</th></tr></thead>
+  <tbody>
+    <tr><td class="pq">Post-quantum</td><td>ML-DSA-65+Ed25519 / ML-KEM-768+X25519<br>ML-DSA-87+Ed448 / ML-KEM-1024+X448<br>SLH-DSA-SHAKE 128s, 128f, 256s with ML-KEM</td><td>v6</td><td>AEAD (<code>OpenPGPKeyGenerator(impl, true, date)</code>)</td></tr>
+    <tr><td>Modern classical</td><td>Ed25519 / X25519, Ed448 / X448 (RFC 9580)</td><td>v6</td><td>AEAD. GnuPG 2.5 rejects v6.</td></tr>
+    <tr><td>GnuPG-compatible</td><td>RSA 3072, RSA 4096, Ed25519 legacy packets</td><td>v4</td><td>Passphrase-derived CFB, so GnuPG can read it</td></tr>
+  </tbody>
+</table>
+</div>
+<p style="margin-top:12px">Post-quantum identities are composites: a PQ signature key plus a classical one, and an ML-KEM key plus X25519 or X448, as in the OpenPGP post-quantum draft. The key stays safe if either half holds. Generated keys use Bouncy Castle's default 5-year expiry.</p>
+
+<h3>Keyring storage</h3>
+<ul class="tight">
+  <li><b>Format.</b> Plain concatenated binary OpenPGP transferable keys. <code>secring.skr</code> holds secret keys, <code>pubring.pkr</code> holds certificates. Any OpenPGP tool can read them.</li>
+  <li><b>Identity.</b> Each entry is keyed by uppercase hex of the primary-key fingerprint, in a <code>LinkedHashMap</code> that keeps file order.</li>
+  <li><b>Merge.</b> When a certificate is already present, <code>PGPPublicKeyRing.join</code> combines the two, so importing a newer copy picks up new signatures and subkeys.</li>
+  <li><b>Writes.</b> Serialize to memory, write <code>name.tmp</code> beside the target, set <code>rw-------</code> where POSIX permissions exist, then <code>ATOMIC_MOVE</code> over the target (plain replace if the filesystem refuses).</li>
+  <li><b>Corruption.</b> A file that fails to parse, or parses to zero keys, raises an <code>IOException</code> naming the file. The app never overwrites a file it could not read.</li>
+  <li><b>Expiry display.</b> Bouncy Castle writes expiry on the direct-key signature, which <code>getValidSeconds()</code> ignores, so <code>KeyringStore.expiry()</code> scans self-signatures and takes the newest one that carries a key-expiration subpacket.</li>
+</ul>
+
+<h3>Import and export</h3>
+<ul class="tight">
+  <li><b>Import.</b> <code>parseKeysOrCertificates</code> accepts binary or armored input with any mix of secret and public items. A secret key goes to both rings (its certificate is derived with <code>toCertificate()</code>); a public one goes to <code>pubring.pkr</code> only.</li>
+  <li><b>Export.</b> Looks up each selected fingerprint in the public ring, emits <code>toAsciiArmoredString()</code>, writes US-ASCII. Selection in the UI maps through <code>convertRowIndexToModel</code> so sorting does not export the wrong key.</li>
+</ul>
+
+<h3>Secrets and threading</h3>
+<ul class="tight">
+  <li>Passphrases are <code>char[]</code> end to end and zeroed in <code>finally</code> blocks, in both the worker and the generator's copy.</li>
+  <li>Secret keys stay passphrase-encrypted on disk and in memory; the app never decrypts them.</li>
+  <li><code>KeyringStore</code> methods are <code>synchronized</code>, so a worker's <code>addKey</code> cannot interleave with a reload.</li>
+  <li>The cursor switches to wait and the status bar names the algorithm while a key is being generated.</li>
+</ul>
+
+<h3>Tests and build</h3>
+<div class="cols">
+  <div>
+    <p><b>Unit:</b> <code>AlgorithmTest</code>, <code>KeyGeneratorTest</code>, <code>KeyringStoreTest</code>, <code>KeyTransferTest</code>, <code>GenerateDialogValidationTest</code>.</p>
+  </div>
+  <div>
+    <p><b>Interop:</b> <code>SequoiaInteropTest</code> (all 10 algorithms with <code>sq</code> 1.5.1) and <code>GpgInteropTest</code>. Both skip themselves when the tool is not installed.</p>
+  </div>
+  <div>
+    <p><b>Build:</b> <code>mvn clean package</code> shades Bouncy Castle into <code>target/quantum-key.jar</code> (about 8 MB). The full test run takes about two minutes.</p>
+  </div>
+</div>
+
+<h2>Limits to know about</h2>
+<div class="note">
+<ul class="tight" style="margin:0">
+  <li><b>Two files, no shared commit.</b> <code>addKey</code> writes <code>secring.skr</code> then <code>pubring.pkr</code>. Each write is atomic, but a crash between them leaves a secret key without its certificate. A reload does not repair this.</li>
+  <li><b>Secret re-import replaces.</b> <code>secrets.put(fp, key)</code> overwrites an existing secret entry with the same fingerprint instead of merging it.</li>
+  <li><b>Silent merge fallback.</b> If <code>PGPPublicKeyRing.join</code> throws, <code>mergeCertificate</code> swallows the error and keeps the new copy, dropping signatures held only by the old one.</li>
+  <li><b>Whole-file parsing.</b> Every <code>list()</code> and every add re-reads and re-parses both files. Fine for a personal keyring, slow for hundreds of keys.</li>
+  <li><b>Import runs on the EDT.</b> A large file freezes the window until it finishes; only generation uses a worker.</li>
+  <li><b>No expiry choice, passphrase change or revocation.</b> The dialog uses the 5-year default.</li>
+</ul>
+</div>
+</main>
