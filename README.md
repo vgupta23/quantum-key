@@ -123,5 +123,12 @@ src/main/java/quantumkey/
   KeyTransfer.java     import files, export armored public keys
   GenerateDialog.java, MainFrame.java, Main.java    Swing UI
 src/test/java/quantumkey/    unit tests + gpg and sq interoperability tests
+docs/architecture.html       architecture diagram and implementation notes
 docs/superpowers/            design and implementation plan
 ```
+
+## Architecture
+
+See the [architecture diagram and implementation notes](https://htmlpreview.github.io/?https://github.com/vgupta23/quantum-key/blob/master/docs/architecture.html)
+(source: [`docs/architecture.html`](docs/architecture.html)). GitHub shows HTML files as source, so the
+first link renders the page through htmlpreview.github.io; you can also open the file locally in a browser.
